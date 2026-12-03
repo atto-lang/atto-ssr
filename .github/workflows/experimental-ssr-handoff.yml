@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: node --version
-      - run: node --test tests/handoff-v1.test.mjs tests/target-graph-v1.test.mjs tests/handoff-lifecycle-model.test.mjs tests/target-facts-v1.test.mjs tests/response-fence-v1.test.mjs
+      - run: node --test tests/handoff-v1.test.mjs tests/target-graph-v1.test.mjs tests/handoff-lifecycle-model.test.mjs tests/target-facts-v1.test.mjs tests/response-fence-v1.test.mjs tests/scalar-rpc-v1.test.mjs
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 5
