@@ -11,9 +11,9 @@ test('RPC admission rejects wrong binding, ungranted actions and replay without 
  assert.deepEqual(rpc.dispatch(req(1)),denied);rpc.close();rpc.close();assert.deepEqual(rpc.dispatch(req(2)),denied);assert.equal(count,1);
 });
 test('failure consumes sequence; reentrant dispatch denied; retired handler output suppressed',()=>{
- let rpc,count=0;
- rpc=createScalarRpcSession({build:'build1',session:'session1',grants:new Map([['add',x=>{count++;assert.deepEqual(rpc.dispatch(req(2)),denied);throw Error('secret');}],['close',()=>{rpc.close();return 42n;}]])});
- assert.deepEqual(rpc.dispatch(req(1)),denied);assert.deepEqual(rpc.dispatch(req(1)),denied);assert.equal(count,1);
+ let rpc,count=0,reentrant;
+ rpc=createScalarRpcSession({build:'build1',session:'session1',grants:new Map([['add',x=>{count++;reentrant=rpc.dispatch(req(2));throw Error('secret');}],['close',()=>{rpc.close();return 42n;}]])});
+ assert.deepEqual(rpc.dispatch(req(1)),denied);assert.deepEqual(rpc.dispatch(req(1)),denied);assert.equal(count,1);assert.deepEqual(reentrant,denied);
  assert.deepEqual(rpc.dispatch(req(2,'close')),denied);assert.deepEqual(rpc.dispatch(req(3)),denied);
 });
 test('finite model: all 6^5 operation sequences against independent next-sequence oracle',()=>{
