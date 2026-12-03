@@ -18,3 +18,15 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: node --version
       - run: node --test tests/handoff-v1.test.mjs
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: google-chrome --version
+      - run: node tests/handoff-browser-smoke.mjs
+        env:
+          CHROMIUM: google-chrome
