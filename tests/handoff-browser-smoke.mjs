@@ -63,4 +63,4 @@ try {
   assert.deepEqual(result,{ok:true,value:'42',clicks:1});
   assert.equal(wasmRequests,1);
   console.log('PASS: actual Chromium SSR HTML, JS hydration, on-demand Wasm, duplicate rejection and listener disposal');
-}finally{clearTimeout(timer);if(chrome&&chrome.exitCode===null&&chrome.signalCode===null){const exited=new Promise(resolve=>chrome.once('exit',resolve));chrome.kill('SIGKILL');await exited;}server.closeAllConnections();server.close();await rm(profile,{recursive:true,force:true});}
+}finally{clearTimeout(timer);if(chrome&&chrome.exitCode===null&&chrome.signalCode===null){const exited=new Promise(resolve=>chrome.once('exit',resolve));chrome.kill('SIGTERM');const force=setTimeout(()=>chrome.kill('SIGKILL'),5000);try{await exited;}finally{clearTimeout(force);}}server.closeAllConnections();server.close();await rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:200});}
