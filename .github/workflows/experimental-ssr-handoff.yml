@@ -52,3 +52,6 @@ jobs:
           actual="$(z3 -T:30 verification/formal/target-role-response-fence.smt2)"
           printf '%s\n' "$actual"
           test "$actual" = "$(printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\nunsat\nunsat\nunsat\nunsat\nsat\nsat')"
+          actual="$(z3 -T:30 verification/formal/i64-add-sub-overflow.smt2)"
+          printf '%s\n' "$actual"
+          test "$actual" = "$(printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\nsat')"
