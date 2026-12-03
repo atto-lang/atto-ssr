@@ -1,6 +1,6 @@
 // Experimental trusted-app SSR host bridge. Not compiler partitioning or RPC authorization.
-const ID = /^[a-z][a-z0-9_-]{0,63}$/;
-const I64 = /^(?:0|-?[1-9][0-9]{0,18})$/;
+const ID = /^[a-z][a-z0-9_-]{0,63}$(?![\s\S])/;
+const I64 = /^(?:0|-?[1-9][0-9]{0,18})$(?![\s\S])/;
 const MAX_BYTES = 65536;
 function fail(message) { throw new TypeError("E_HANDOFF: "+message); }
 function record(value, keys) {
@@ -19,6 +19,7 @@ export function decodeHandoff(text, build, registry) {
   if (typeof text !== 'string' || text.length > MAX_BYTES || new TextEncoder().encode(text).length > MAX_BYTES) fail('payload size');
   let data; try { data = JSON.parse(text); } catch { fail('invalid JSON'); }
   record(data,['version','build','islands']);
+  if (JSON.stringify(data) !== text) fail('noncanonical JSON');
   if (data.version !== 1 || data.build !== id(build) || !Array.isArray(data.islands) || data.islands.length > 64) fail('version/build/island count');
   const seen = new Set();
   return Object.freeze(data.islands.map(row => {
