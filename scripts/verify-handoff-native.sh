@@ -49,6 +49,21 @@ EOF
   test ! -s invalid.o && test -s negative.err
   sha256sum guest.o guest
   ;;
+ forge)
+  "$compiler" emit-call-asm x86_64 main.atto >guest.s
+  test -s guest.s
+  cat >host.cpp <<'EOF'
+#include <cstdint>
+extern "C" std::int64_t oresforge_entry();
+int main(){return oresforge_entry()==42 ? 0 : 1;}
+EOF
+  clang++ -std=c++20 -Wall -Wextra -Werror guest.s host.cpp -o guest
+  timeout 15s ./guest
+  status=0; "$compiler" emit-call-asm x86_64 invalid.atto >invalid.s 2>negative.err || status=$?
+  test "$status" = 1
+  test ! -s invalid.s && test -s negative.err
+  sha256sum guest.s guest
+  ;;
  *) exit 2;;
 esac
 sha256sum "$fixture" "$compiler"
