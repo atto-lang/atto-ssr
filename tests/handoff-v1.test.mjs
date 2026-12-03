@@ -54,3 +54,13 @@ test('real Wasm i64 kernel agrees with JS for bounded fixture inputs',async()=>{
   const {instance}=await WebAssembly.instantiate(wasm);
   for(const n of [-42n,0n,41n,9007199254740993n]) assert.equal(instance.exports.inc(n),n+1n);
 });
+
+test('reject trailing line terminators, duplicate JSON keys and ambiguous spellings',()=>{
+  for(const suffix of ['\n','\r','\r\n','\u2028','\u2029']) {
+    assert.throws(()=>decodeI64('41'+suffix),/E_HANDOFF/);
+    assert.throws(()=>parse({...good,islands:[{...good.islands[0],id:'counter'+suffix}]}),/E_HANDOFF/);
+  }
+  const text=JSON.stringify(good);
+  for(const invalid of [text.replace('"version":1','"version":2,"version":1'),text.replace('"count":"41"','"count":"999","count":"41"'),text+' ',text.replace('"41"','"\\u00341"')])
+    assert.throws(()=>decodeHandoff(invalid,'build1',registry),/E_HANDOFF/);
+});
