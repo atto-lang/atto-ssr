@@ -7,7 +7,8 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 const [jsRootArg,jsHead,attocArg,attocDigest]=process.argv.slice(2);
-assert.equal(process.argv.length,6,'usage: node scripts/verify-handoff-compilers.mjs JS_CHECKOUT JS_HEAD ATTOC ATTOC_SHA256');
+const browser=process.argv[6]==='--browser';
+assert.equal(process.argv.length,browser?7:6,'usage: node scripts/verify-handoff-compilers.mjs JS_CHECKOUT JS_HEAD ATTOC ATTOC_SHA256 [--browser]');
 assert.match(jsHead,/^[0-9a-f]{40}$/);assert.match(attocDigest,/^[0-9a-f]{64}$/);
 const jsRoot=realpathSync(jsRootArg),attoc=realpathSync(attocArg);
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -38,5 +39,6 @@ try {
   assert.equal(git('rev-parse','HEAD'),jsHead);
   assert.equal(git('status','--porcelain','--untracked-files=all'),'');
   assert.equal(sha(readFileSync(attoc)),attocDigest);
+  if(browser)execFileSync(process.execPath,[fileURLToPath(new URL('../tests/handoff-browser-smoke.mjs',import.meta.url)),js,wasm,sha(jsBytes),sha(wasmBytes)],{timeout:90000,stdio:'inherit'});
   console.log(JSON.stringify({scope:'scalar compiler output; not browser/SSR compiler partitioning',jsHead,attocDigest,fixtureSha256:sha(source),jsSha256:sha(jsBytes),wasmSha256:sha(wasmBytes),result:'42',negative:'both rejected without artifact'}));
 } finally {rmSync(dir,{recursive:true,force:true});}
