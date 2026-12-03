@@ -17,31 +17,33 @@ const esm=compiled?await readFile(jsPath):null;
 const wasm=compiled?await readFile(wasmPath):Uint8Array.from([0,97,115,109,1,0,0,0,1,6,1,96,1,126,1,126,3,2,1,0,7,7,1,3,105,110,99,0,0,10,9,1,7,0,32,0,66,1,124,11]);
 if(compiled){assert.equal(digest(esm),jsDigest);assert.equal(digest(wasm),wasmDigest);}
 const host=await readFile(new URL('../src/handoff-v1.mjs',import.meta.url));
+const fenceModule=await readFile(new URL('../src/response-fence-v1.mjs',import.meta.url));
 let wasmRequests=0,jsRequests=0;
 const nonce=randomBytes(16).toString('hex');
 let report;
 const completed=new Promise(resolve=>{report=resolve;});
 const client=[
 "import {createHydrator} from '/handoff.mjs';",
+"import {createResponseFence} from '/response-fence.mjs';",
 "const check=(ok,msg)=>{if(!ok)throw Error(msg);};",
 "try {",
 compiled?"const guest=await import('/kernel.mjs');check(guest.main()===42n,'compiled JS result');":"",
 "const text=document.getElementById('handoff').textContent;",
 "const root=document.getElementById('atto-counter');",
 "const output=root.querySelector('output'),button=root.querySelector('button');",
-"let clicks=0,pending;",
+"let clicks=0,pending,fence;",
 "const registry=new Map([['counter',(el,count,signal)=>{",
-"check(output.textContent===String(count),'SSR mismatch');",
-"button.addEventListener('click',()=>{clicks++;pending=(async()=>{",
+"check(output.textContent===String(count),'SSR mismatch');fence=createResponseFence(signal);",
+"button.addEventListener('click',()=>{clicks++;const ticket=fence.issue();pending=(async()=>{",
 "const response=await fetch('/kernel.wasm',{signal});",
 "const {instance}=await WebAssembly.instantiate(await response.arrayBuffer());",
-compiled?"check(instance.exports.main()===guest.main(),'compiled JS/Wasm mismatch');if(!signal.aborted)output.textContent=String(instance.exports.main());":"if(!signal.aborted)output.textContent=String(instance.exports.inc(count));",
+compiled?"check(instance.exports.main()===guest.main(),'compiled JS/Wasm mismatch');check(fence.commit(ticket,()=>{output.textContent=String(instance.exports.main());}),'fresh result rejected');":"check(fence.commit(ticket,()=>{output.textContent=String(instance.exports.inc(count));}),'fresh result rejected');",
 "})();},{signal});return ()=>{};}]]);",
 "const hydrator=createHydrator(document,'build1',registry);hydrator.hydrate(text);",
 "let rejected=false;try{hydrator.hydrate(text);}catch{rejected=true;}check(rejected,'duplicate hydration');",
 "check(performance.getEntriesByName(location.origin+'/kernel.wasm').length===0,'eager wasm');",
 "button.click();await pending;check(output.textContent==='42','real wasm result');",
-"hydrator.dispose();hydrator.dispose();button.click();check(clicks===1,'listener cleanup');",
+"const stale=fence.issue(),late=fence.issue();check(!fence.commit(stale,()=>{throw Error('stale effect');}),'stale result');hydrator.dispose();hydrator.dispose();check(!fence.commit(late,()=>{throw Error('retired effect');}),'retired result');button.click();check(clicks===1,'listener cleanup');",
 "await fetch('/receipt/"+nonce+"',{method:'POST',body:JSON.stringify({ok:true,value:output.textContent,clicks})});",
 "}catch(e){await fetch('/receipt/"+nonce+"',{method:'POST',body:JSON.stringify({ok:false,error:String(e)})});}"
 ].join('\n');
@@ -52,7 +54,7 @@ const server=createServer((req,res)=>{
     req.on('data',chunk=>{bytes+=chunk.length;if(bytes>4096){req.destroy();return;}body+=chunk.toString('utf8');});
     req.on('end',()=>{try{report(JSON.parse(body));res.writeHead(204);res.end();}catch{res.writeHead(400);res.end();}});return;
   }
-  const files={'/':['text/html; charset=utf-8',html],'/handoff.mjs':['text/javascript',host],'/client.mjs':['text/javascript',client],'/kernel.wasm':['application/wasm',wasm]};
+  const files={'/':['text/html; charset=utf-8',html],'/handoff.mjs':['text/javascript',host],'/response-fence.mjs':['text/javascript',fenceModule],'/client.mjs':['text/javascript',client],'/kernel.wasm':['application/wasm',wasm]};
   if(compiled)files['/kernel.mjs']=['text/javascript',esm];
   if(!Object.hasOwn(files,req.url)){res.writeHead(404);return res.end();}
   if(req.url==='/kernel.wasm')wasmRequests++;
