@@ -2,16 +2,22 @@ import {createServer} from 'node:http';
 import {readFile,mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {randomBytes} from 'node:crypto';
+import {randomBytes,createHash} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {strict as assert} from 'node:assert';
 import {encodeHandoff} from '../src/handoff-v1.mjs';
 const manifest={version:1,build:'build1',islands:[{id:'counter',entry:'counter',state:{count:'41'}}]};
 const encoded=encodeHandoff(manifest,'build1',new Map([['counter',null]]));
-// Real core Wasm engine fixture, not compiler-generated Atto.
-const wasm=Uint8Array.from([0,97,115,109,1,0,0,0,1,6,1,96,1,126,1,126,3,2,1,0,7,7,1,3,105,110,99,0,0,10,9,1,7,0,32,0,66,1,124,11]);
+// Explicit compiled mode; no silent fallback when an artifact is missing.
+const [jsPath,wasmPath,jsDigest,wasmDigest]=process.argv.slice(2);
+const compiled=process.argv.length!==2;
+if(compiled)assert.equal(process.argv.length,6,'usage: browser smoke [ESM WASM ESM_SHA256 WASM_SHA256]');
+const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
+const esm=compiled?await readFile(jsPath):null;
+const wasm=compiled?await readFile(wasmPath):Uint8Array.from([0,97,115,109,1,0,0,0,1,6,1,96,1,126,1,126,3,2,1,0,7,7,1,3,105,110,99,0,0,10,9,1,7,0,32,0,66,1,124,11]);
+if(compiled){assert.equal(digest(esm),jsDigest);assert.equal(digest(wasm),wasmDigest);}
 const host=await readFile(new URL('../src/handoff-v1.mjs',import.meta.url));
-let wasmRequests=0;
+let wasmRequests=0,jsRequests=0;
 const nonce=randomBytes(16).toString('hex');
 let report;
 const completed=new Promise(resolve=>{report=resolve;});
@@ -19,6 +25,7 @@ const client=[
 "import {createHydrator} from '/handoff.mjs';",
 "const check=(ok,msg)=>{if(!ok)throw Error(msg);};",
 "try {",
+compiled?"const guest=await import('/kernel.mjs');check(guest.main()===42n,'compiled JS result');":"",
 "const text=document.getElementById('handoff').textContent;",
 "const root=document.getElementById('atto-counter');",
 "const output=root.querySelector('output'),button=root.querySelector('button');",
@@ -28,7 +35,7 @@ const client=[
 "button.addEventListener('click',()=>{clicks++;pending=(async()=>{",
 "const response=await fetch('/kernel.wasm',{signal});",
 "const {instance}=await WebAssembly.instantiate(await response.arrayBuffer());",
-"if(!signal.aborted)output.textContent=String(instance.exports.inc(count));",
+compiled?"check(instance.exports.main()===guest.main(),'compiled JS/Wasm mismatch');if(!signal.aborted)output.textContent=String(instance.exports.main());":"if(!signal.aborted)output.textContent=String(instance.exports.inc(count));",
 "})();},{signal});return ()=>{};}]]);",
 "const hydrator=createHydrator(document,'build1',registry);hydrator.hydrate(text);",
 "let rejected=false;try{hydrator.hydrate(text);}catch{rejected=true;}check(rejected,'duplicate hydration');",
@@ -46,8 +53,10 @@ const server=createServer((req,res)=>{
     req.on('end',()=>{try{report(JSON.parse(body));res.writeHead(204);res.end();}catch{res.writeHead(400);res.end();}});return;
   }
   const files={'/':['text/html; charset=utf-8',html],'/handoff.mjs':['text/javascript',host],'/client.mjs':['text/javascript',client],'/kernel.wasm':['application/wasm',wasm]};
+  if(compiled)files['/kernel.mjs']=['text/javascript',esm];
   if(!Object.hasOwn(files,req.url)){res.writeHead(404);return res.end();}
   if(req.url==='/kernel.wasm')wasmRequests++;
+  if(req.url==='/kernel.mjs')jsRequests++;
   const [type,body]=files[req.url];res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'"});res.end(body);
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -61,6 +70,6 @@ try {
   const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('browser receipt timeout; wasm requests='+wasmRequests)),30000);});
   const result=await Promise.race([completed,premature,deadline]);
   assert.deepEqual(result,{ok:true,value:'42',clicks:1});
-  assert.equal(wasmRequests,1);
-  console.log('PASS: actual Chromium SSR HTML, JS hydration, on-demand Wasm, duplicate rejection and listener disposal');
+  assert.equal(wasmRequests,1);assert.equal(jsRequests,compiled?1:0);
+  console.log('PASS: actual Chromium SSR HTML, JS hydration, on-demand Wasm, duplicate rejection and listener disposal; mode='+ (compiled?'compiler-generated JS and Wasm':'hand-built Wasm fixture'));
 }finally{clearTimeout(timer);if(chrome&&chrome.exitCode===null&&chrome.signalCode===null){const exited=new Promise(resolve=>chrome.once('exit',resolve));chrome.kill('SIGTERM');const force=setTimeout(()=>chrome.kill('SIGKILL'),5000);try{await exited;}finally{clearTimeout(force);}}server.closeAllConnections();server.close();await rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:200});}
