@@ -44,3 +44,16 @@ Mobile web: Chromium Android and Safari iOS device/browser lanes, same ESM+Wasm 
 - Formal targets: graph reachability noninterference (no client -> server-only edge); manifest admission exactness; ownership and cancellation state machine, no stale generation use and at-most-once teardown. Bounded model proof plus compiled execution evidence, not a replacement for the latter.
 
 Existing work: atto-ssr #9/#10/#13/#15 (HTML/HTMX, typed nodes, HTTP response contracts) and #11 (compiler pinning) remain independent; legacy counterparts #13/#18/#31/#32/#33/#38 must not be discarded. This document complements them and changes no existing runtime code. No release or cross-org private source transfer authorized.
+
+
+## Executable reference gate (2026-12-03)
+
+The trusted build-time target-graph reference in `src/target-graph-v1.mjs` accepts up to 1024 resolved nodes and 8192 edges. It is **not** a compiler fact producer. For every edge u -> v, require role(v) = role(u) or role(v) = shared. Since a shared node may only reach shared, the base case (zero-length path) and induction over every successive edge prove that a path from a client root cannot reach a server node, and conversely; a shared root cannot reach either specific target. This proof assumes all edges and roles are correctly and completely extracted, including closures, generics, reexports and initializers. The real compiler must independently validate that premise before emission.
+
+The test exhaustively enumerates 27 role assignments x 512 edge sets for three labeled nodes, comparing the edge rule with an independently computed Floyd-Warshall reachability oracle: 13,824 cases, 3,456 admitted and 10,368 rejected. All agree locally. Cycles and unreachable nodes are included; missing and duplicate facts fail closed. This bounded model and induction argument do not prove compiler completeness or absence of secrets in actual bundles.
+
+The current counter-only hydration protocol uses compact JSON.stringify spelling, rejects duplicate keys/noncanonical escapes/whitespace, validates canonical signed i64 strings and full identifiers without trailing line terminators. This deliberate restriction is for the experimental ASCII-only schema, not a blanket policy for future public DTOs.
+
+Next adapters: use resolved checked IR dependency facts (see atto-source.js #408, currently stacked on #403) and corresponding Rust/LLVM/Java/.NET/Forge producers, not source scanning. Pin graph schema and canonical logical identities; require a complete-facts marker from independently authenticated compiler provenance, and test cross-target negative source emits no artifact. The Wasm host and JS emitter consume the same checked contract. Do not represent the current host-only model as backend parity.
+
+Local Node 22.16.0: 8/8 tests passed on exact four file blobs (handoff 83c18cc923eaf3032b9ff7784da66bf5384b8bc6, handoff tests a69bf014ab7d4cfd40344ad9fe92d6f17179ab9c, graph 768ca23a9aace8775358150f17960f4a8ffd4e65, graph tests cbb7e9c4e20d2f4369b10373038148af3bfdcfea). Full checkout, Chromium, compiler-emitted .atto, native mobile and other backend execution remain unverified.
