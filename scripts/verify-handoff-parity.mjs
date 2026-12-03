@@ -19,7 +19,9 @@ function run(command,args,cwd,limit=60000){
  return p;
 }
 function success(p){assert.equal(p.status,0,p.stderr+'\n'+p.stdout);return p.stdout;}
-function absent(p){assert.ok(!existsSync(p)||statSync(p).size===0,'rejected source published artifact');}
+function absent(p){assert.equal(existsSync(p),false,'rejected source published artifact');}
+function decimal(text){assert.match(text,/^-?(?:0|[1-9][0-9]*)\n$(?![\s\S])/,'expected exactly one canonical decimal line');return BigInt(text.slice(0,-1));}
+function exitValue(p,expected){assert.ok(Number.isInteger(expected)&&expected>=0&&expected<=125,'exit-status oracle range');assert.equal(p.stdout,'','unexpected guest stdout');return BigInt(p.status);}
 function rejection(p){assert.equal(p.status,1,p.stderr+'\n'+p.stdout);assert.ok(p.stderr.trim()||p.stdout.trim(),'missing diagnostic');}
 let failures=0;
 for(const [name,expected] of cases){
@@ -41,7 +43,7 @@ for(const [name,expected] of cases){
     artifact=out+'.ll';p=run(compiler,[source,'-o',artifact,'--emit-llvm'],dir);
     if(expected===null){rejection(p);absent(artifact);break;}
     success(p);success(run('clang',['-x','ir','-O2',artifact,'-o',out],dir));
-    result=BigInt(run(out,[],dir,15000).status);break;
+    result=exitValue(run(out,[],dir,15000),expected);break;
    case 'cranelift':
    case 'forge': {
     const cr=backend==='cranelift';
@@ -54,14 +56,14 @@ for(const [name,expected] of cases){
     const driver=join(dir,cr?'driver.c':'driver.cpp');
     writeFileSync(driver,cr?'#include <stdint.h>\n#include <stdio.h>\n#include <inttypes.h>\nextern int32_t oreslang_scalar_entry(int64_t,int64_t,int64_t,int64_t,int64_t*);\nint main(void){int64_t r=0;if(oreslang_scalar_entry(0,0,0,0,&r))return 1;printf("%" PRId64 "\\n",r);return 0;}\n':'#include <cstdint>\n#include <iostream>\nextern "C" std::int64_t oresforge_entry();\nint main(){std::cout<<oresforge_entry()<<"\\n";}\n');
     success(run(cr?'clang':'clang++',[driver,artifact,'-o',out],dir));
-    result=BigInt(success(run(out,[],dir,15000)).trim());break;
+    result=decimal(success(run(out,[],dir,15000)));break;
    }
    case 'java':{
     const cp=readFileSync(join(compiler,'target/classpath.txt'),'utf8').trim();
     const base=['--enable-native-access=ALL-UNNAMED','-p',join(compiler,'target/classes')+':'+cp,'-m','dev.oreslang/dev.oreslang.launcher.OresMain'];
     p=run('java',[...base,'--check',source],compiler);
     if(expected===null){rejection(p);break;}
-    success(p);result=BigInt(run('java',[...base,source],compiler,30000).status);break;
+    success(p);result=exitValue(run('java',[...base,source],compiler,30000),expected);break;
    }
    case 'net':{
     // The structured path is distinct from shipping scalar admission.
@@ -75,11 +77,11 @@ for(const [name,expected] of cases){
     success(run('dotnet',['publish',host,'-c','Release','-r','linux-x64','-o',native,'-p:GeneratedAssembly='+artifact,'-warnaserror'],compiler,240000));
     const binary=join(native,'oreslang-app');assert.match(success(run('file',[binary],dir)),/ELF 64-bit/);
     assert.ok(!existsSync(join(native,'OresGenerated.dll'))&&!existsSync(join(native,'oreslang-app.runtimeconfig.json')));
-    result=BigInt(success(run(binary,[],dir,15000)).trim());break;
+    result=decimal(success(run(binary,[],dir,15000)));break;
    }
    default:throw Error('unknown backend');
   }
-  if(expected!==null)assert.equal(result,BigInt(expected));
+  if(expected!==null){assert.equal(result,BigInt(expected));if(artifact)assert.ok(statSync(artifact).isFile()&&statSync(artifact).size>0,'missing compiler artifact');}
   console.log(JSON.stringify({backend,case:name,source_sha256:sha(source),status:'passed',expected:expected===null?'reject':String(expected),...(artifact&&existsSync(artifact)?{artifact_sha256:sha(artifact)}:{})}));
  }catch(error){failures++;console.error(JSON.stringify({backend,case:name,source_sha256:sha(source),status:'failed',error:String(error).slice(0,3000)}));}
  finally{rmSync(dir,{recursive:true,force:true});}
