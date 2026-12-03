@@ -17,9 +17,9 @@ for(const [name,expected] of cases){
  for(const backend of ['js','rs']){
   const dir=mkdtempSync(join(tmpdir(),'atto-division-')),source=join(root,name+'.atto'),out=join(dir,backend==='js'?'guest.mjs':'guest.wasm');
   try{
-   const p=backend==='js'?spawnSync(process.execPath,[join(js,'bin/oreslang-jsc.mjs'),'--atto-scalar-v1',source,'--out='+out],{cwd:dir,timeout:30000,encoding:'utf8'}):spawnSync(attoc,[source,'-o',out],{cwd:dir,timeout:30000,encoding:'utf8'});
+   const p=backend==='js'?spawnSync(process.execPath,[join(js,'bin/oreslang-jsc.mjs'),'--program-v2',source,'--out='+out],{cwd:dir,timeout:30000,encoding:'utf8'}):spawnSync(attoc,[source,'-o',out],{cwd:dir,timeout:30000,encoding:'utf8'});
    assert.ok(!p.error&&!p.signal,'compiler infrastructure failure');
-   const common={backend,case:name,source_sha256:sha(readFileSync(source))};
+   const common={backend,profile:backend==='js'?'program-v2':'browser-wasm',case:name,source_sha256:sha(readFileSync(source))};
    if(backend==='rs'&&name!=='safe_literal'&&p.status!==0){
     assert.equal(p.status,1);assert.match(p.stderr,/E_UNSUPPORTED: checked integer division requires a proven nonzero divisor/);assert.equal(existsSync(out),false);
     console.log(JSON.stringify({...common,status:'unsupported_fail_closed',execution:false}));continue;
