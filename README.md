@@ -43,3 +43,17 @@ This README describes the project's intended role. It does not imply that the li
 AttoLang is the canonical project name; new source, examples and documentation use `.atto` and the `atto-lang` repository organization. This README defines scope, not feature readiness.
 
 **Acceptance:** name exact source SHA/tree, runtime/toolchain, positive and negative checks and execution receipt before claiming support. Host-only tests and empty CI steps do not prove guest execution.
+
+## Restricted HTML escaping reference (host-only)
+
+`reference/safe_html.py` now implements bounded HTML text escaping and a tightly allowlisted quoted-attribute emitter. It rejects control characters, lone surrogate code points, URL/event/style attributes and unbounded node lists. Run `python3 -m unittest discover -s tests -v` for injection-shaped and boundary checks.
+
+**Security scope:** These functions are safe only for ordinary HTML text and the specific allowed attributes, **not** JavaScript, CSS, HTML templates, URL schemes, inline scripts, raw HTML fragments or CSP decisions. This is not AttoLang SSR runtime implementation or proof of frontend sanitization across browsers. Production SSR must use context-aware rendering and browser E2E security tests.
+
+## Legacy provenance and transfer verification
+
+The historical predecessor was `ores-truffle-oreslang/oreslang-ssr`. This repository is maintained in `atto-lang`; matching names or imported history do not establish a preserved numeric repository ID or code parity. Preserve working legacy `.ores` inputs and historical package/CLI aliases until compiler-backed replacements and consumers are verified. New source follows canonical `.atto` contracts.
+
+Server-side rendering modules and compiler-backed view contracts belong here; hosted SSR operations and billing do not. [atto-lang](https://github.com/atto-lang) maintains language, portable libraries and tooling; [atto-co](https://github.com/atto-co) separately governs commercial deployment, tenant infrastructure, identity, marketplace and billing. Any further original-ID transfer or commercial carve-out requires separate owner authorization and independent security review. This document authorizes no transfer or private-source mirror.
+
+Before an authorized transfer, coordinate in [migration issue #26](https://github.com/ores-truffle-oreslang/.github/issues/26) and review the authorized runbook. Record source/target administrators, numeric ID, exact SHA/tree, history, visibility, access, rulesets, open PRs/issues, releases, packages, consumers, CI/billing/runners, secrets, deploy keys, apps, webhooks, Pages and rollback ownership. Verify unchanged ID/history/tree and restored controls afterward; execute exact-head tests before changing consumers. Zero-step jobs are NOT_EXECUTED; host-only and source-free checks do not certify compiled guest execution or production capabilities.
