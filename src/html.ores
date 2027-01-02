@@ -92,7 +92,7 @@ define module html as
     let string rendered = "";
 
     for (val attr of attrs) {
-      rendered = rendered + attrs_render(attr);
+      set rendered <- rendered + attrs_render(attr);
     }
 
     return Attrs.trusted_raw(rendered);

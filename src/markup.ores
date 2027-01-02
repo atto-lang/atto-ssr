@@ -49,7 +49,7 @@ define module markup as
     let string rendered = "";
 
     for (val part of parts) {
-      rendered = rendered + render(part);
+      set rendered <- rendered + render(part);
     }
 
     return Markup.trusted_raw(rendered);
