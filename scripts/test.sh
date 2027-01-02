@@ -11,7 +11,24 @@ cd "$root"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/ores-ssr.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 
-for expected in "$root"/tests/*.expected; do
+# Inventory from the source side too. New tests must never silently stop at
+# --check because their expected output was omitted. The old harness uses
+# ores.std/testing, which the pinned compiler can check but cannot link.
+shopt -s nullglob
+for source in tests/*.{atto,ores}; do
+  if [[ -f "${source%.*}.expected" ]]; then continue; fi
+  if [[ "$source" == tests/test_std_harness_regressions.ores &&
+        "$(git hash-object -- "$source")" == 990cc19b04235856724319238d2842e0d412fb91 ]]; then
+    echo "check only: $source (pinned compiler cannot link ores.std/testing)"
+    continue
+  fi
+  echo "Missing .expected output for $source" >&2
+  exit 1
+done
+
+outputs=("$root"/tests/*.expected)
+(( ${#outputs[@]} )) || { echo "No render contracts found" >&2; exit 1; }
+for expected in "${outputs[@]}"; do
   sources=()
   for candidate in "${expected%.expected}".{atto,ores}; do
     if [[ -f "$candidate" ]]; then sources+=("$candidate"); fi
@@ -26,7 +43,6 @@ for expected in "$root"/tests/*.expected; do
   echo "test: $(basename "$source") passed"
 done
 
-shopt -s nullglob
 rejects=("$root"/tests/reject/*.{atto,ores})
 (( ${#rejects[@]} )) || { echo "No rejection cases found" >&2; exit 1; }
 for source in "${rejects[@]}"; do

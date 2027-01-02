@@ -22,6 +22,13 @@ Rendering entry points, application integration, and server/client handoff.
 
 Use the source tree and CI for verified build/test commands. Tests should cover positive cases, invalid inputs, lifecycle behavior, and cross-backend interoperability where relevant.
 
+Run `bash scripts/setup.sh` to check out the compiler from
+`atto-lang/atto-source.java` and verify both `compiler.lock` and
+`compiler-tree.txt`. Run `bash scripts/test.sh` with the matching GraalVM.
+Each new top-level test needs an `.expected` file. Rejection cases need an
+`.err` file. The unchanged `tests/test_std_harness_regressions.ores` has
+check-only coverage because this compiler cannot link `ores.std/testing`.
+
 ## Status
 
 This README describes the project's intended role. It does not imply that the listed APIs or platforms are already implemented or supported.

@@ -29,8 +29,15 @@ if [[ -L "$source_dir" ]]; then
   exit 65
 fi
 if [[ ! -e "$source_dir" ]]; then
-  git clone --depth 1 --single-branch --branch "compiler-mirror/$revision" \
-    https://github.com/ores-truffle-oreslang/oreslang-ssr.git "$source_dir"
+  # Fetch the verified public compiler revision directly. The migrated SSR
+  # repository does not carry the historical compiler-mirror branches.
+  checkout="$(mktemp -d "$root/.work/compiler.XXXXXX")"
+  trap 'rm -rf -- "$checkout"' EXIT
+  git -C "$checkout" init -q
+  git -C "$checkout" fetch --no-tags --depth=1 https://github.com/atto-lang/atto-source.java.git "$revision"
+  git -C "$checkout" checkout -q --detach "$revision"
+  mv "$checkout" "$source_dir"
+  trap - EXIT
 fi
 if [[ "$(git -C "$source_dir" rev-parse --show-toplevel)" != "$(cd "$source_dir" && pwd -P)" ]]; then
   echo "compiler path must be its own Git checkout" >&2

@@ -51,9 +51,10 @@ jobs:
         run: |
           revision="$(tr -d '[:space:]' < compiler.lock)"
           [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
-          printf 'ref=compiler-mirror/%s\n' "$revision" >> "$GITHUB_OUTPUT"
+          printf 'ref=%s\n' "$revision" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          repository: atto-lang/atto-source.java
           ref: ${{ steps.compiler.outputs.ref }}
           path: .work/compiler
           persist-credentials: false
