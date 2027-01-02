@@ -38,7 +38,7 @@ define module css as
     let string rendered = "";
 
     for (val value of values) {
-      rendered = rendered + render(value);
+      set rendered <- rendered + render(value);
     }
 
     return Stylesheet.trusted_raw(rendered);
